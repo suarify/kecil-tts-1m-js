@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kecil TTS 1M — sub-1 MB Malay text-to-speech in your browser (BM TTS, ONNX, WebGPU/WASM)</title>
+<meta name="description" content="Kecil TTS 1M v2: lightweight Malaysian Malay (Bahasa Melayu) text-to-speech with sub-1 MB ONNX voices (Yati, Michael, Firdaus, Nicole, Sean). Runs in your browser with WebGPU or WASM, or on one CPU thread in Node.js. No API key, no server, fully offline after first download. Malay TTS, BM TTS, tek ke suara, suara Melayu Malaysia, small TTS 1M, on-device speech." />
+<meta name="keywords" content="kecil tts 1m, kecil tts, malay tts, bahasa melayu text to speech, bm tts, tek ke suara, suara melayu, malaysian voice, tts melayu, onnx tts, browser tts, webgpu tts, wasm tts, offline tts, tiny tts, 1m tts, sub 1mb tts, suarify, yati, michael, firdaus, nicole, sean, transformers.js, edge tts, iot tts, kiosk tts" />
+<meta name="author" content="Suarify" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Kecil TTS 1M — sub-1 MB Malay text-to-speech in your browser" />
+<meta property="og:description" content="Five Malaysian Malay voices under 1 MB each. Runs on-device with WebGPU/WASM or one CPU thread. No API key, no server." />
+<meta property="og:url" content="https://suarify.github.io/kecil-tts-1m-js/" />
+<meta property="og:image" content="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/sample/client-side-testing/kecil-logo.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Kecil TTS 1M — sub-1 MB Malay TTS" />
+<meta name="twitter:description" content="Malaysian Malay voices under 1 MB. Browser + Node.js, fully offline." />
+<link rel="icon" href="./kecil-logo.png" />
+<script type="importmap">{"imports":{"@huggingface/transformers":"https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1"}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Kecil TTS 1M","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Node.js","description":"Sub-1 MB Malaysian Malay text-to-speech voices (Yati, Michael, Firdaus, Nicole, Sean) running on-device in the browser or Node.js.","offers":{"@type":"Offer","price":"0","priceCurrency":"MYR"},"author":{"@type":"Organization","name":"Suarify","url":"https://suarify.my"},"softwareVersion":"0.1.1","url":"https://github.com/suarify/kecil-tts-1m-js"}
+</script>
+<style>
+  :root{--bg:#fff8ec;--card:#fffdf6;--line:#f0ddba;--ink:#3b2b17;--mut:#8a7355;--acc:#d97706;--acc2:#0f766e;--soft:#fef3c7}
+  *{box-sizing:border-box} body{margin:0;font-family:Nunito,system-ui,sans-serif;background:radial-gradient(1200px 600px at 20% -10%,#fde68a55,transparent),var(--bg);color:var(--ink)}
+  .wrap{max-width:880px;margin:0 auto;padding:24px 18px 56px}
+  header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .mascot{width:96px;height:96px;border-radius:28px;background:#fff;border:2px solid var(--line);box-shadow:0 10px 24px #92400e22, inset 0 3px 6px #fff, inset 0 -6px 10px #f59e0b33;object-fit:contain;padding:6px}
+  h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:2rem;margin:0;line-height:1.05}
+  h1 span{color:var(--acc)} h2{font-family:"Baloo 2",Nunito,sans-serif;margin:0 0 10px}
+  .sub{color:var(--mut);margin:4px 0 0;max-width:560px}
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .links a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--acc2);font-weight:800;text-decoration:none;font-size:.85rem}
+  .links a:hover{border-color:var(--acc)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .chip{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:700}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;margin:16px 0;box-shadow:0 10px 26px #92400e14}
+  textarea{width:100%;min-height:96px;border:2px solid var(--line);border-radius:14px;padding:12px;font:inherit;background:#fff;resize:vertical}
+  select,input[type=range]{font:inherit}
+  select{border:2px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff}
+  .voices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .voices button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer}
+  .voices button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  .primary{background:var(--acc);color:#fff;border:none;border-radius:999px;padding:11px 22px;font-weight:800;cursor:pointer;font-size:1rem}
+  .primary:disabled{opacity:.5;cursor:wait}
+  .sec{background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer}
+  .sec:disabled{opacity:.45;cursor:not-allowed}
+  #wave{width:100%;height:80px;display:block;background:#fff;border:2px solid var(--line);border-radius:14px}
+  audio{width:100%;margin-top:10px}
+  .muted{color:var(--mut);font-size:.88rem}
+  pre{background:#2b1d0e;color:#fde68a;border-radius:14px;padding:14px;overflow:auto}
+  pre code{font-family:"JetBrains Mono",monospace;font-size:.82rem}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
+  footer{color:var(--mut);font-size:.85rem;line-height:1.5}
+  .tag{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img class="mascot" src="./kecil-logo.png" alt="Kecil TTS mascot — Suarify chick" />
+  <div>
+    <h1>Kecil TTS <span>1M</span></h1>
+    <p class="sub">Sub-1 MB Malaysian Malay (Bahasa Melayu) text-to-speech that runs fully on your device — WebGPU/WASM in the browser, or one CPU thread in Node.js. No API key, no server.</p>
+    <div class="links">
+      <a href="https://github.com/suarify/kecil-tts-1m-js">GitHub repo</a>
+      <a href="https://www.npmjs.com/package/@suarify/kecil-tts-1m">npm @suarify/kecil-tts-1m</a>
+      <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb">HF demo (1M)</a>
+      <a href="https://suarify.github.io/kecil-tts-js/">8 MB original demo</a>
+      <a href="https://www.npmjs.com/package/@suarify/kecil-tts">npm (8 MB)</a>
+    </div>
+  </div>
+</header>
+<div class="chips">
+  <span class="chip">🔒 Privacy — text stays on your device</span>
+  <span class="chip">⚡ Offline after first download</span>
+  <span class="chip">💨 Under 1 MB per voice</span>
+  <span class="chip">🇲🇾 Localised Bahasa Melayu Malaysia</span>
+  <span class="chip">🖥️ Runs on CPU / edge devices</span>
+</div>
+
+<section class="card">
+  <h2>Try it — type Malay, hear it</h2>
+  <textarea id="text" rows="3" spellcheck="false">Assalamualaikum, selamat pagi! Boleh saya bantu encik dengan bayaran RM1,250.50? Jangan lupa ya, temu janji pukul empat petang nanti, kita berjumpa di Subang Jaya.</textarea>
+  <div class="voices" id="voiceBtns" role="group" aria-label="Choose a voice"></div>
+  <div class="row">
+    <label>Speed <input id="speed" type="range" min="0.7" max="1.3" step="0.05" value="1"> <span id="speedVal">1.00</span></label>
+    <label><input id="useStream" type="checkbox" checked> Stream (recommended)</label>
+    <label>Effects <select id="fxPreset"></select></label>
+  </div>
+  <div class="row">
+    <button id="generate" class="primary">Generate audio</button>
+    <button id="downloadBtn" class="sec" disabled>⬇ Download WAV</button>
+    <span class="muted" id="status">Model loads on first Generate (~1 MB).</span>
+  </div>
+  <div id="audioOut" hidden>
+    <canvas id="wave" width="800" height="80" aria-label="Waveform"></canvas>
+    <p class="muted" id="duration"></p>
+    <audio id="player" controls></audio>
+  </div>
+  <p class="muted" id="log"></p>
+</section>
+
+<section class="card">
+  <h2>Sample audio — “Assalamualaikum, selamat pagi.”</h2>
+  <table id="sampleTable"><thead><tr><th>Voice</th><th>Listen</th><th>Model</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section class="card">
+  <h2>Use it in your project</h2>
+  <pre><code id="liveCode">npm i @suarify/kecil-tts-1m
+
+import { speak } from '@suarify/kecil-tts-1m';
+
+const { wav } = await speak('Assalamualaikum, selamat pagi.', { voice: 'yati' });
+new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))).play();</code></pre>
+  <pre><code>import { stream, concatFloat32, encodeWav, SAMPLE_RATE } from '@suarify/kecil-tts-1m';
+
+const chunks = [];
+for await (const pcm of stream('Selamat pagi, boleh saya bantu?', { voice: 'sean' })) chunks.push(pcm);
+const wav = encodeWav(concatFloat32(chunks), SAMPLE_RATE);</code></pre>
+</section>
+
+<section class="card">
+  <h2>Available voices &amp; versions</h2>
+  <p class="muted">From <code>listVoices()</code> — the same speakers as the HF 1M demo.</p>
+  <div id="voiceList"></div>
+</section>
+
+<footer>
+  <p>Built by <a href="https://suarify.my">Suarify</a> · <a href="https://github.com/suarify/kecil-tts-1m-js">GitHub</a> · <a href="https://www.npmjs.com/package/@suarify/kecil-tts-1m">npm</a> · <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb">HF Space</a> · <a href="https://suarify.github.io/kecil-tts-js/">8 MB demo</a></p>
+  <p>Kecil TTS 1M ialah model teks-ke-suara Bahasa Melayu Malaysia yang kecil dari Suarify: lima suara (Yati, Michael, Firdaus, Nicole, Sean) bawah 1 MB setiap satu, berjalan dalam pelayar dengan WebGPU/WASM atau satu teras CPU tanpa GPU, sesuai untuk IVR, pusat panggilan, kiosk, peranti tepi dan penggunaan luar talian. Kecil TTS 1M is a compact Malay text-to-speech model by Suarify Malaysia with five sub-1 MB voices, running on-device in the browser or Node.js with no API key and no server cost. Kata kunci: kecil tts, kecil tts 1m, tts melayu, bahasa melayu, tek ke suara, suara malaysia, tts bm, onnx tts, browser tts, webgpu, wasm, tiny tts, offline tts, suarify, yati, michael, firdaus, nicole, sean.</p>
+</footer>
+</div>
+
+<script type="module">
+import {
+  speak, stream, concatFloat32, encodeWav, SAMPLE_RATE,
+  listVoices, listFxPresets, applyEffects, downloadWav,
+} from '../../src/index.js';
+
+const $ = (id) => document.getElementById(id);
+const voices = listVoices();
+let voice = 'yati', currentWav = null, lastAudio = null;
+
+const btns = $('voiceBtns');
+for (const v of voices) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = `${v.name} · ${v.gender}`;
+  if (v.key === voice) b.className = 'on';
+  b.onclick = () => { voice = v.key; btns.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); updateCode(); };
+  btns.appendChild(b);
+}
+const presets = listFxPresets();
+for (const name of Object.keys(presets)) { const o = document.createElement('option'); o.value = name; o.textContent = name; $('fxPreset').appendChild(o); }
+if (presets['No effects']) $('fxPreset').value = 'No effects';
+$('speed').oninput = () => { $('speedVal').textContent = Number($('speed').value).toFixed(2); };
+
+const table = $('voiceList');
+const tbl = document.createElement('table');
+for (const v of voices) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><b>${v.name}</b><br><span class="muted">${v.sub}</span></td><td class="muted">${v.versions.map((x) => x.id).join('<br>')}</td>`;
+  tbl.appendChild(tr);
+}
+table.appendChild(tbl);
+
+const sampleBody = document.querySelector('#sampleTable tbody');
+for (const v of voices) {
+  const tr = document.createElement('tr');
+  const url = `https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/audio/assalamualaikum-selamat-pagi-${v.key}.wav`;
+  tr.innerHTML = `<td><b>${v.name}</b> <span class="muted">${v.gender}</span></td><td><audio controls preload="none" src="${url}" style="width:260px;height:36px"></audio></td><td class="muted">${v.versions[0].id}</td>`;
+  sampleBody.appendChild(tr);
+}
+
+function updateCode() {
+  $('liveCode').textContent = `npm i @suarify/kecil-tts-1m\n\nimport { speak } from '@suarify/kecil-tts-1m';\n\nconst { wav } = await speak(${JSON.stringify($('text').value)}, { voice: '${voice}', speed: ${Number($('speed').value)} });\nnew Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))).play();`;
+}
+$('text').addEventListener('input', updateCode);
+$('speed').addEventListener('input', updateCode);
+updateCode();
+
+function drawWave(audio) {
+  const c = $('wave'), ctx = c.getContext('2d');
+  const w = c.width = c.clientWidth || 800, h = c.height = 80;
+  ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#d97706';
+  const per = Math.max(1, Math.floor(audio.length / w));
+  for (let x = 0; x < w; x++) {
+    let peak = 0; const st = x * per;
+    for (let i = 0; i < per && st + i < audio.length; i++) peak = Math.max(peak, Math.abs(audio[st + i]));
+    const bar = Math.max(1, peak * (h - 8));
+    ctx.fillRect(x, (h - bar) / 2, 1, bar);
+  }
+}
+function show(audio, sampleRate) {
+  lastAudio = audio;
+  currentWav = encodeWav(audio, sampleRate);
+  $('player').src = URL.createObjectURL(new Blob([currentWav], { type: 'audio/wav' }));
+  $('audioOut').hidden = false;
+  $('duration').textContent = `${(audio.length / sampleRate).toFixed(2)} s · ${audio.length.toLocaleString()} samples · ${sampleRate} Hz`;
+  drawWave(audio);
+  $('downloadBtn').disabled = false;
+  $('player').play().catch(() => { $('log').textContent = 'Autoplay blocked — press play.'; });
+}
+$('generate').onclick = async () => {
+  const btn = $('generate');
+  btn.disabled = true; btn.textContent = 'Generating…';
+  $('status').textContent = `Loading ${voice} (~1 MB)…`;
+  try {
+    const t0 = performance.now();
+    const preset = $('fxPreset').value;
+    if ($('useStream').checked) {
+      const chunks = [];
+      for await (const chunk of stream($('text').value, { voice, speed: Number($('speed').value) })) {
+        chunks.push(chunk);
+        currentWav = encodeWav(concatFloat32(chunks), SAMPLE_RATE);
+        $('downloadBtn').disabled = false;
+      }
+      let audio = concatFloat32(chunks);
+      if (preset && preset !== 'No effects') { audio = applyEffects(audio, { sampleRate: SAMPLE_RATE, effects: preset }); currentWav = encodeWav(audio, SAMPLE_RATE); }
+      show(audio, SAMPLE_RATE);
+      $('log').textContent = `Streamed ${chunks.length} chunks in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    } else {
+      const r = await speak($('text').value, { voice, speed: Number($('speed').value), effects: preset && preset !== 'No effects' ? preset : undefined });
+      show(r.audio, r.sampleRate);
+      $('log').textContent = `Rendered in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    }
+    $('status').textContent = 'Ready.';
+  } catch (e) {
+    $('log').textContent = 'ERROR: ' + (e.message || e);
+    console.error(e);
+  } finally { btn.disabled = false; btn.textContent = 'Generate audio'; }
+};
+$('downloadBtn').onclick = () => {
+  if (!currentWav) return;
+  const name = `kecil-tts-1m-${voice}.wav`;
+  downloadWav(currentWav, { filename: name });
+  $('log').textContent = `Downloaded ${name}`;
+};
+</script>
+</body>
+</html>

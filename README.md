@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/@suarify/kecil-tts-1m)](https://www.npmjs.com/package/@suarify/kecil-tts-1m)
 [![license](https://img.shields.io/npm/l/@suarify/kecil-tts-1m)](LICENSE)
 
-**Links:** [npm](https://www.npmjs.com/package/@suarify/kecil-tts-1m) · [1M demo Space](https://huggingface.co/spaces/Suarify/kecil-tts-1mb) · [8 MB original](https://github.com/suarify/kecil-tts-js)
+**Links:** [npm](https://www.npmjs.com/package/@suarify/kecil-tts-1m) · [GitHub Pages demo](https://suarify.github.io/kecil-tts-1m-js/) · [Hugging Face 1M Space](https://huggingface.co/spaces/Suarify/kecil-tts-1mb) · [8 MB original](https://github.com/suarify/kecil-tts-js)
 
 Malay text to speech for browsers and Node.js, with sub-1 MB voices. Each voice is one ONNX file under 1 MB (about 0.99 MB), distilled from the 8 MB Kecil TTS voices, so pages load almost instantly and synthesis runs on the device. No API key, no account, no per-request cost.
 
@@ -23,7 +23,11 @@ Good fits include IVR and call-centre prompts, voice bots, kiosks, offline helpe
 
 ## Try it
 
-Open the [1M browser demo](https://huggingface.co/spaces/Suarify/kecil-tts-1mb) to type Malay text and listen.
+[![Kecil TTS 1M GitHub Pages demo](https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/screenshot-gh-1m.jpg)](https://suarify.github.io/kecil-tts-1m-js/)
+
+[![Kecil TTS 1M Hugging Face demo](https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/screenshot-hf-1m.jpg)](https://huggingface.co/spaces/Suarify/kecil-tts-1mb)
+
+Open the [GitHub Pages demo](https://suarify.github.io/kecil-tts-1m-js/) or the [Hugging Face 1M Space](https://huggingface.co/spaces/Suarify/kecil-tts-1mb) to type Malay text and listen in the browser.
 
 ### Sample audio
 
@@ -128,6 +132,13 @@ Sean additionally uses the demo name overrides (`sean` = `ʃon`, `suarify` = `su
 - `runtimeInfo`, `checkOnnxRuntime`
 
 Common options include `voice`, `version`, `model`, `speed`, `effects`, `device`, `dtype`, `progressCallback`.
+
+## Testing samples
+
+- [`sample/client-side-testing`](sample/client-side-testing) browser demo (same page as GitHub Pages).
+- [`sample/npm-client-test`](sample/npm-client-test) standalone npm frontend test (`npm i` + `npm start`).
+- [`sample/npm-server-test`](sample/npm-server-test) standalone npm server test (`npm i` + `npm test` / `npm start`).
+- [`docs/audio`](docs/audio) five WAV samples of all voices saying "Assalamualaikum, selamat pagi."
 
 ## Server-side ONNX
 

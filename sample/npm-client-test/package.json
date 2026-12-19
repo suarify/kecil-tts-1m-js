@@ -1,0 +1,13 @@
+{
+  "name": "kecil-tts-1m-npm-client-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone browser test that installs @suarify/kecil-tts-1m from the public npm registry and exercises client-side synthesis.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@suarify/kecil-tts-1m": "^0.1.0"
+  }
+}

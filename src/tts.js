@@ -54,7 +54,10 @@ export class Suaradee {
       if (inNode || typeof navigator === 'undefined' || !navigator.gpu) return false;
       try { return !!(await navigator.gpu.requestAdapter()); } catch { return false; }
     };
-    const tries = device !== 'auto' ? [device] : inNode ? ['cpu'] : ((await webgpuOk()) ? ['webgpu', 'wasm'] : ['wasm']);
+    // 1M graphs use Conv layers that current onnxruntime-web WebGPU rejects
+    // ("dilations should be 1D"); the 1M demo forces WASM for the same reason.
+    const is1m = typeof model === 'string' && model.includes('kecil-tts-1m');
+    const tries = device !== 'auto' ? [device] : inNode ? ['cpu'] : is1m ? ['wasm'] : ((await webgpuOk()) ? ['webgpu', 'wasm'] : ['wasm']);
     const rules = g2p || createG2P(G2P_OPTIONS);
     // Sean 1M demo overrides (see the model card): match names the way the demo does.
     if (!g2p && typeof model === 'string' && model.includes('kecil-tts-1m-sean')) {

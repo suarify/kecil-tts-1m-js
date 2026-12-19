@@ -1,0 +1,17 @@
+{
+  "name": "kecil-tts-1m-npm-server-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Node.js test that installs @suarify/kecil-tts-1m from the public npm registry and exercises server-side synthesis.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@suarify/kecil-tts-1m": "^0.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
