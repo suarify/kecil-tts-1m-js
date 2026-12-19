@@ -1,0 +1,21 @@
+@suarify/kecil-tts-1m
+Copyright 2026 Suarify (https://suarify.my). Code licensed under Apache-2.0
+(see LICENSE).
+
+Model weights are downloaded separately from Hugging Face and are not
+included in this npm package. Their terms:
+
+- Suarify/kecil-tts-1m-yati, Suarify/kecil-tts-1m-michael,
+  Suarify/kecil-tts-1m-nicole, Suarify/kecil-tts-1m-firdaus:
+  CC BY 4.0. Adapted from the corresponding Kecil TTS releases
+  (yati v0.5.0, michael v0.3.1, nicole v0.2, firdaus v0.1).
+- Suarify/kecil-tts-1m-sean: adapted from Suarify/kecil-sean2-malay.
+  That source does not specify a separate weights license; contact
+  Suarify about reuse permissions. Voice permission is specific to Sean.
+
+This is synthetic speech. Please disclose it when used.
+
+Credits include Paradee-8M by Sahil Mahendrakar, Kokoro-82M by hexgrad,
+Chatterbox Multilingual by Resemble AI, misaki, WikiPron, g2p-id,
+Tatoeba and Malay Wikipedia. The shared Malay frontend follows the
+upstream Kecil TTS terms (lexicon_e.json under CC BY-SA 4.0).
