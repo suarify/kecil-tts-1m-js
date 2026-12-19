@@ -303,6 +303,11 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Kecil TTS 1M","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Node.js","description":"Sub-1 MB Malaysian Malay text-to-speech voices (Yati, Michael, Firdaus, Nicole, Sean) running on-device.","offers":{"@type":"Offer","price":"0","priceCurrency":"MYR"},"author":{"@type":"Organization","name":"Suarify","url":"https://suarify.my"},"url":"https://github.com/suarify/kecil-tts-1m-js"}
 </script>
+
+<style id="avatar-wave-style">
+#avatarWave{position:absolute;top:78px;right:-38px;width:clamp(78px,20vw,102px);height:auto;aspect-ratio:1/1;z-index:41;pointer-events:none;border-radius:20%}
+@media (max-width:520px){#avatarWave{right:-3vw;width:16.5vw;top:82px}}
+</style>
 </head>
 <body>
   <!-- Full-Viewport Gradient Background -->
@@ -313,6 +318,7 @@
     <!-- Always-Centered Poster Card -->
     <article class="poster-card">
       <img id="voiceAvatar" class="yati-sprite" src="./avatar-yati.png" alt="Yati avatar" />
+    <canvas id="avatarWave" aria-hidden="true"></canvas>
       <!-- Internal poster grain overlay -->
       <div class="poster-grain" aria-hidden="true"></div>
 
@@ -1138,6 +1144,44 @@ document.getElementById('voiceSean').addEventListener('click', () => setVoice('s
 const initialVoice = new URLSearchParams(location.search).get('voice');
 if (VOICES[initialVoice]) setVoice(initialVoice);
 else loadCurrent().catch((e) => console.warn(e));
+</script>
+
+<script>
+(function () {
+  var c = document.getElementById('avatarWave');
+  if (!c) return;
+  var x = c.getContext('2d');
+  var COLS = 18, ROWS = 14;
+  function isPlaying() {
+    var p = document.getElementById('pauseIcon');
+    return !!(p && !p.classList.contains('hidden'));
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    var w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return;
+    var dpr = window.devicePixelRatio || 1;
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    x.clearRect(0, 0, W, H);
+    if (!isPlaying()) return;
+    var cw = W / COLS, rh = H / ROWS, seg = Math.min(cw, rh) * 0.72;
+    for (var i = 0; i < COLS; i++) {
+      var lvl = 0.3 + 0.7 * Math.abs(
+        Math.sin(t * 0.004 + i * 0.65) * Math.sin(t * 0.0017 + i * 0.31) +
+        0.35 * Math.sin(t * 0.011 + i * 1.7));
+      var lit = Math.max(1, Math.min(ROWS, Math.round(lvl * ROWS)));
+      for (var r = 0; r < lit; r++) {
+        var band = r / ROWS;   // poster gradient: chartreuse (top) -> dark -> pink (bottom)
+        x.fillStyle = band < 0.34 ? '#d9f578' : band < 0.62 ? '#22351f' : '#e8329e';
+        x.globalAlpha = 0.95 - r * 0.02;
+        x.fillRect(i * cw + (cw - seg) / 2, r * rh + (rh - seg) / 2, seg, seg);
+      }
+    }
+    x.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
