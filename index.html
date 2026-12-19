@@ -1,248 +1,1143 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="ms">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Kecil TTS 1M — sub-1 MB Malay text-to-speech in your browser (BM TTS, ONNX, WebGPU/WASM)</title>
-<meta name="description" content="Kecil TTS 1M v2: lightweight Malaysian Malay (Bahasa Melayu) text-to-speech with sub-1 MB ONNX voices (Yati, Michael, Firdaus, Nicole, Sean). Runs in your browser with WebGPU or WASM, or on one CPU thread in Node.js. No API key, no server, fully offline after first download. Malay TTS, BM TTS, tek ke suara, suara Melayu Malaysia, small TTS 1M, on-device speech." />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kecil TTS 1M v2 — Malay TTS demo (Yati · Michael · Nicole · Firdaus · Sean)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter, Space Mono, Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=Noto+Sans+JP:wght@700&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <script type="importmap">{"imports":{"@huggingface/transformers":"https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1"}}</script>
+  <style>
+    /* Base reset to guarantee full-viewport with zero scrollbars */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Full-viewport vertical gradient matching the reference */
+    .viewport-bg {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(
+        180deg,
+        #e8f59d 0%,
+        #c4e26c 22%,
+        #7da949 38%,
+        #22351f 49%,
+        #080f0a 54%,
+        #3a1228 62%,
+        #9e1f68 74%,
+        #d82690 86%,
+        #8f1a5d 100%
+      );
+    }
+
+    /* Subtle risograph / film grain overlay for the entire background */
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.28;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 220px 220px;
+    }
+
+    /* Always-centered sharp rectangular poster card */
+    .poster-card {
+      position: relative;
+      z-index: 2;
+      width: min(90vw, 420px);
+      aspect-ratio: 3 / 4;
+      border-radius: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(18px, 4.6vw, 24px);
+      box-shadow:
+        0 28px 65px -12px rgba(0, 0, 0, 0.72),
+        0 12px 28px -8px rgba(0, 0, 0, 0.55);
+
+      /* Internal diagonal obsidian -> hot pink -> chartreuse gradient */
+      background:
+        radial-gradient(circle at 92% 94%, #d9f578 0%, rgba(217, 245, 120, 0.85) 18%, rgba(217, 245, 120, 0) 46%),
+        linear-gradient(
+          143deg,
+          #060a07 0%,
+          #09100b 32%,
+          #161214 45%,
+          #7b1652 57%,
+          #e8329e 68%,
+          #ec6cb8 78%,
+          #d9f578 96%
+        );
+    }
+
+    /* Fine film-grain texture strictly inside the poster card */
+    .poster-grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.32;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='cardNoise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23cardNoise)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 160px 160px;
+    }
+
+    /* Card content layer sits above the grain overlay */
+    .poster-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(10px, 2.5vw, 14px);
+    }
+
+    /* Typography definitions */
+    .font-display {
+      font-family: 'Inter', sans-serif;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -0.045em;
+      line-height: 0.88;
+      color: #f4f7f2;
+      font-size: clamp(2rem, 7.6vw, 2.7rem);
+    }
+
+    .font-mono-swiss {
+      font-family: 'Space Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .font-jp {
+      font-family: 'Noto Sans JP', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+
+    /* Swiper track & slides */
+    .swiper-viewport {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid rgba(244, 247, 242, 0.38);
+      background: rgba(8, 12, 9, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: grab;
+      touch-action: pan-y;
+    }
+
+    .swiper-viewport:active {
+      cursor: grabbing;
+    }
+
+    .swiper-track {
+      display: flex;
+      width: 100%;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .swiper-track.is-dragging {
+      transition: none;
+    }
+
+    .swiper-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      padding: clamp(14px, 3.6vw, 18px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: clamp(136px, 34vw, 168px);
+    }
+
+    /* Sharp neo-Swiss buttons */
+    .swiss-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(244, 247, 242, 0.45);
+      background: rgba(6, 10, 7, 0.65);
+      color: #f4f7f2;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .swiss-btn:hover {
+      background: #f4f7f2;
+      color: #09100b;
+      border-color: #f4f7f2;
+    }
+
+    .swiss-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Audio player glass container */
+    .player-panel {
+      border: 1px solid rgba(17, 17, 17, 0.85);
+      background: rgba(8, 12, 9, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: clamp(10px, 2.8vw, 13px);
+    }
+
+    /* Waveform bar styling */
+    .waveform-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+      height: 30px;
+      width: 100%;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .wave-bar {
+      flex: 1;
+      background: rgba(244, 247, 242, 0.28);
+      transition: background 0.1s ease, height 0.16s ease;
+      min-width: 2px;
+    }
+
+    .wave-bar.active {
+      background: #d9f578;
+    }
+
+    /* Pagination dots */
+    .dot-btn {
+      width: 18px;
+      height: 3px;
+      background: rgba(244, 247, 242, 0.3);
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s ease, width 0.2s ease;
+    }
+
+    .dot-btn.active {
+      width: 28px;
+      background: #d9f578;
+    }
+    .voice-row {
+      display:grid;
+      grid-template-columns:0.86fr 1.18fr 1.05fr 1.18fr 0.9fr;
+      gap:clamp(2px,0.8vw,5px);
+      margin-right:calc(clamp(78px,20vw,102px) - 38px - clamp(18px,4.6vw,24px) + 6px);
+    }
+    .voice-row .swiss-btn { padding:5px 0; min-width:0; min-height:30px; font-size:clamp(8px,2.3vw,11px); letter-spacing:0; }
+    .voice-row .swiss-btn:focus-visible { outline:2px solid #d9f578; outline-offset:2px; }
+    @media (max-width: 520px) {
+      .poster-card { min-height: min(525px, 92svh); }
+      #voiceAvatar.yati-sprite { right: -3vw; width: 16.5vw; top: 82px; }
+      .voice-row { margin-right: calc(13.5vw - clamp(18px, 4.6vw, 24px) + 6px); }
+    }
+  </style>
+  <style>
+  .viewport-bg{background:#0a0f0a}
+  .viewport-bg::before{content:"";position:absolute;inset:-44px;background:linear-gradient(180deg,#e8f59d 0%,#c4e26c 22%,#7da949 38%,#22351f 49%,#080f0a 54%,#3a1228 62%,#9e1f68 74%,#d82690 86%,#8f1a5d 100%);filter:blur(16px) saturate(1.12);z-index:0}
+  .jp-yati{font-family:'Noto Sans JP',sans-serif;font-weight:700;font-size:0.62rem;letter-spacing:0.38em;color:#d9f578}
+  .yati-cyber{font-family:'Inter',sans-serif;font-weight:900;font-style:italic;font-size:clamp(1.15rem,4.2vw,1.55rem);line-height:0.9;letter-spacing:0.06em;color:#f4f7f2;text-shadow:2px 0 0 #e8329e,-2px 0 0 rgba(125,249,216,0.85),0 0 14px rgba(217,245,120,0.35)}
+  .poster-card{overflow:visible}
+  .yati-sprite{position:absolute;top:78px;right:-38px;width:clamp(78px,20vw,102px);height:auto;z-index:40;pointer-events:none;border-radius:20%;box-shadow:0 12px 30px rgba(0,0,0,0.55),0 0 18px rgba(125,249,216,0.35);-webkit-mask-image:radial-gradient(circle at 50% 42%,#000 60%,transparent 78%);mask-image:radial-gradient(circle at 50% 42%,#000 60%,transparent 78%);animation:yfloat 3.2s ease-in-out infinite}
+  @keyframes yfloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-5px) rotate(1.2deg)}}
+  .yati-sprite2{top:auto;bottom:-32px;right:auto;left:-46px;animation-delay:1.1s}
+  .slide-text{width:100%;background:transparent;border:1px dashed transparent;color:#f4f7f2;font-family:Inter,sans-serif;font-weight:700;line-height:1.25;letter-spacing:-0.01em;font-size:clamp(0.95rem,3.6vw,1.12rem);resize:none;overflow:hidden;user-select:text;-webkit-user-select:text;padding:2px 4px;margin:0;outline:none;cursor:text}
+  .slide-text:hover{border-color:rgba(244,247,242,0.35)}
+  .slide-text:focus{border-color:#d9f578;background:rgba(8,12,9,0.45)}
+  .slide-text::selection{background:#d9f578;color:#09100b}
+  </style>
+
+<meta name="description" content="Kecil TTS 1M v2: lightweight Malaysian Malay (Bahasa Melayu) text-to-speech with sub-1 MB ONNX voices (Yati, Michael, Firdaus, Nicole, Sean). Runs in your browser with WebGPU/WASM, or on one CPU thread in Node.js. No API key, no server. Malay TTS, BM TTS, tek ke suara, suara Melayu Malaysia, tiny offline TTS." />
 <meta name="keywords" content="kecil tts 1m, kecil tts, malay tts, bahasa melayu text to speech, bm tts, tek ke suara, suara melayu, malaysian voice, tts melayu, onnx tts, browser tts, webgpu tts, wasm tts, offline tts, tiny tts, 1m tts, sub 1mb tts, suarify, yati, michael, firdaus, nicole, sean, transformers.js, edge tts, iot tts, kiosk tts" />
 <meta name="author" content="Suarify" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Kecil TTS 1M — sub-1 MB Malay text-to-speech in your browser" />
 <meta property="og:description" content="Five Malaysian Malay voices under 1 MB each. Runs on-device with WebGPU/WASM or one CPU thread. No API key, no server." />
 <meta property="og:url" content="https://suarify.github.io/kecil-tts-1m-js/" />
-<meta property="og:image" content="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/sample/client-side-testing/kecil-logo.png" />
+<meta property="og:image" content="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/screenshot-hf-1m.jpg" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Kecil TTS 1M — sub-1 MB Malay TTS" />
 <meta name="twitter:description" content="Malaysian Malay voices under 1 MB. Browser + Node.js, fully offline." />
-<link rel="icon" href="./kecil-logo.png" />
-<script type="importmap">{"imports":{"@huggingface/transformers":"https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1"}}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="icon" href="./avatar-yati.png" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Kecil TTS 1M","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Node.js","description":"Sub-1 MB Malaysian Malay text-to-speech voices (Yati, Michael, Firdaus, Nicole, Sean) running on-device in the browser or Node.js.","offers":{"@type":"Offer","price":"0","priceCurrency":"MYR"},"author":{"@type":"Organization","name":"Suarify","url":"https://suarify.my"},"softwareVersion":"0.1.1","url":"https://github.com/suarify/kecil-tts-1m-js"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Kecil TTS 1M","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Node.js","description":"Sub-1 MB Malaysian Malay text-to-speech voices (Yati, Michael, Firdaus, Nicole, Sean) running on-device.","offers":{"@type":"Offer","price":"0","priceCurrency":"MYR"},"author":{"@type":"Organization","name":"Suarify","url":"https://suarify.my"},"url":"https://github.com/suarify/kecil-tts-1m-js"}
 </script>
-<style>
-  :root{--bg:#fff8ec;--card:#fffdf6;--line:#f0ddba;--ink:#3b2b17;--mut:#8a7355;--acc:#d97706;--acc2:#0f766e;--soft:#fef3c7}
-  *{box-sizing:border-box} body{margin:0;font-family:Nunito,system-ui,sans-serif;background:radial-gradient(1200px 600px at 20% -10%,#fde68a55,transparent),var(--bg);color:var(--ink)}
-  .wrap{max-width:880px;margin:0 auto;padding:24px 18px 56px}
-  header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-  .mascot{width:96px;height:96px;border-radius:28px;background:#fff;border:2px solid var(--line);box-shadow:0 10px 24px #92400e22, inset 0 3px 6px #fff, inset 0 -6px 10px #f59e0b33;object-fit:contain;padding:6px}
-  h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:2rem;margin:0;line-height:1.05}
-  h1 span{color:var(--acc)} h2{font-family:"Baloo 2",Nunito,sans-serif;margin:0 0 10px}
-  .sub{color:var(--mut);margin:4px 0 0;max-width:560px}
-  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .links a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--acc2);font-weight:800;text-decoration:none;font-size:.85rem}
-  .links a:hover{border-color:var(--acc)}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-  .chip{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:700}
-  .card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;margin:16px 0;box-shadow:0 10px 26px #92400e14}
-  textarea{width:100%;min-height:96px;border:2px solid var(--line);border-radius:14px;padding:12px;font:inherit;background:#fff;resize:vertical}
-  select,input[type=range]{font:inherit}
-  select{border:2px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff}
-  .voices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-  .voices button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer}
-  .voices button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}
-  .primary{background:var(--acc);color:#fff;border:none;border-radius:999px;padding:11px 22px;font-weight:800;cursor:pointer;font-size:1rem}
-  .primary:disabled{opacity:.5;cursor:wait}
-  .sec{background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer}
-  .sec:disabled{opacity:.45;cursor:not-allowed}
-  #wave{width:100%;height:80px;display:block;background:#fff;border:2px solid var(--line);border-radius:14px}
-  audio{width:100%;margin-top:10px}
-  .muted{color:var(--mut);font-size:.88rem}
-  pre{background:#2b1d0e;color:#fde68a;border-radius:14px;padding:14px;overflow:auto}
-  pre code{font-family:"JetBrains Mono",monospace;font-size:.82rem}
-  table{width:100%;border-collapse:collapse;font-size:.92rem}
-  td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
-  footer{color:var(--mut);font-size:.85rem;line-height:1.5}
-  .tag{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:800}
-</style>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <img class="mascot" src="./kecil-logo.png" alt="Kecil TTS mascot — Suarify chick" />
-  <div>
-    <h1>Kecil TTS <span>1M</span></h1>
-    <p class="sub">Sub-1 MB Malaysian Malay (Bahasa Melayu) text-to-speech that runs fully on your device — WebGPU/WASM in the browser, or one CPU thread in Node.js. No API key, no server.</p>
-    <div class="links">
-      <a href="https://github.com/suarify/kecil-tts-1m-js">GitHub repo</a>
-      <a href="https://www.npmjs.com/package/@suarify/kecil-tts-1m">npm @suarify/kecil-tts-1m</a>
-      <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb">HF demo (1M)</a>
-      <a href="https://suarify.github.io/kecil-tts-js/">8 MB original demo</a>
-      <a href="https://www.npmjs.com/package/@suarify/kecil-tts">npm (8 MB)</a>
-    </div>
-  </div>
-</header>
-<div class="chips">
-  <span class="chip">🔒 Privacy — text stays on your device</span>
-  <span class="chip">⚡ Offline after first download</span>
-  <span class="chip">💨 Under 1 MB per voice</span>
-  <span class="chip">🇲🇾 Localised Bahasa Melayu Malaysia</span>
-  <span class="chip">🖥️ Runs on CPU / edge devices</span>
-</div>
+  <!-- Full-Viewport Gradient Background -->
+  <main class="viewport-bg" role="main" aria-label="Kecil 1M v2 Malay TTS">
+    <!-- Global SVG fractalNoise film-grain layer -->
+    <div class="grain-overlay" aria-hidden="true"></div>
 
-<section class="card">
-  <h2>Try it — type Malay, hear it</h2>
-  <textarea id="text" rows="3" spellcheck="false">Assalamualaikum, selamat pagi! Boleh saya bantu encik dengan bayaran RM1,250.50? Jangan lupa ya, temu janji pukul empat petang nanti, kita berjumpa di Subang Jaya.</textarea>
-  <div class="voices" id="voiceBtns" role="group" aria-label="Choose a voice"></div>
-  <div class="row">
-    <label>Speed <input id="speed" type="range" min="0.7" max="1.3" step="0.05" value="1"> <span id="speedVal">1.00</span></label>
-    <label><input id="useStream" type="checkbox" checked> Stream (recommended)</label>
-    <label>Effects <select id="fxPreset"></select></label>
-  </div>
-  <div class="row">
-    <button id="generate" class="primary">Generate audio</button>
-    <button id="downloadBtn" class="sec" disabled>⬇ Download WAV</button>
-    <span class="muted" id="status">Model loads on first Generate (~1 MB).</span>
-  </div>
-  <div id="audioOut" hidden>
-    <canvas id="wave" width="800" height="80" aria-label="Waveform"></canvas>
-    <p class="muted" id="duration"></p>
-    <audio id="player" controls></audio>
-  </div>
-  <p class="muted" id="log"></p>
-</section>
+    <!-- Always-Centered Poster Card -->
+    <article class="poster-card">
+      <img id="voiceAvatar" class="yati-sprite" src="./avatar-yati.png" alt="Yati avatar" />
+      <!-- Internal poster grain overlay -->
+      <div class="poster-grain" aria-hidden="true"></div>
 
-<section class="card">
-  <h2>Sample audio — “Assalamualaikum, selamat pagi.”</h2>
-  <table id="sampleTable"><thead><tr><th>Voice</th><th>Listen</th><th>Model</th></tr></thead><tbody></tbody></table>
-</section>
+      <div class="poster-content">
+        <!-- Top Bar: Headline, Index & Compact Spec Line -->
+        <header class="flex flex-col gap-2 w-full">
+          <div class="flex items-start justify-between w-full">
+            <h1 class="font-display select-none">
+              KECIL 1M<br />
+              TTS.
+            </h1>
+            <div class="flex flex-col items-end gap-0.5">
+              <span class="jp-yati" id="voiceJp">ヤティ</span>
+              <span class="yati-cyber" id="voiceName">YATI</span>
+              <span class="font-jp text-[#d9f578] select-none" id="voiceSub" style="font-size: 0.62rem;">声と影 · 02</span>
+            </div>
+          </div>
 
-<section class="card">
-  <h2>Use it in your project</h2>
-  <pre><code id="liveCode">npm i @suarify/kecil-tts-1m
+          <p
+            class="font-mono-swiss text-[#e8ede5]/90 select-none border-t border-[#f4f7f2]/25 pt-1.5"
+            style="font-size: clamp(0.5rem, 1.85vw, 0.61rem); line-height: 1.25; letter-spacing: 0.04em;"
+          >
+            V2 · &lt; 1 MB · ON-DEVICE BM · 24 KHZ
+          </p>
+          <div class="voice-row relative z-10" role="group" aria-label="Choose a voice">
+            <button type="button" aria-pressed="true" id="voiceYati" class="swiss-btn font-mono-swiss px-2 py-1" style="white-space:nowrap;background:#d9f578;color:#09100b;border-color:#d9f578;">YATI</button>
+            <button type="button" aria-pressed="false" id="voiceMichael" class="swiss-btn font-mono-swiss px-2 py-1" style="white-space:nowrap;">MICHAEL</button>
+            <button type="button" aria-pressed="false" id="voiceNicole" class="swiss-btn font-mono-swiss px-2 py-1" style="white-space:nowrap;">NICOLE</button>
+            <button type="button" aria-pressed="false" id="voiceFirdaus" class="swiss-btn font-mono-swiss px-2 py-1" style="white-space:nowrap;">FIRDAUS</button>
+            <button type="button" aria-pressed="false" id="voiceSean" class="swiss-btn font-mono-swiss px-2 py-1" style="white-space:nowrap;">SEAN</button>
+          </div>
+        </header>
 
-import { speak } from '@suarify/kecil-tts-1m';
+        <!-- Middle Interactive Section: Swiper + Crosshair Mark -->
+        <section class="relative w-full flex flex-col gap-2" aria-label="Voice Sample Swiper">
+          <!-- Decorative 4-point crosshair spark SVG tucked behind top-right edge -->
+          <div
+            class="pointer-events-none absolute -top-5 right-1 z-0 opacity-85"
+            aria-hidden="true"
+          >
+            <svg
+              width="30"
+              height="30"
+              viewBox="0 0 40 40"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <line x1="20" y1="2" x2="20" y2="38" stroke="#f4f7f2" stroke-width="1" stroke-opacity="0.7" />
+              <line x1="2" y1="20" x2="38" y2="20" stroke="#f4f7f2" stroke-width="1" stroke-opacity="0.7" />
+              <path
+                d="M20 12.5 L21.8 18.2 L27.5 20 L21.8 21.8 L20 27.5 L18.2 21.8 L12.5 20 L18.2 18.2 Z"
+                fill="#d9f578"
+              />
+            </svg>
+          </div>
 
-const { wav } = await speak('Assalamualaikum, selamat pagi.', { voice: 'yati' });
-new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))).play();</code></pre>
-  <pre><code>import { stream, concatFloat32, encodeWav, SAMPLE_RATE } from '@suarify/kecil-tts-1m';
+          <!-- Swiper Viewport -->
+          <div class="swiper-viewport relative z-10" id="swiperViewport">
+            <div class="swiper-track" id="swiperTrack">
+              <!-- Slides injected by JS -->
+            </div>
+          </div>
 
-const chunks = [];
-for await (const pcm of stream('Selamat pagi, boleh saya bantu?', { voice: 'sean' })) chunks.push(pcm);
-const wav = encodeWav(concatFloat32(chunks), SAMPLE_RATE);</code></pre>
-</section>
+          <!-- Swiper Controls: Pagination Counter, Dots, Prev/Next Arrows -->
+          <div class="flex items-center justify-between w-full px-0.5">
+            <div class="flex items-center gap-2.5">
+              <span
+                id="slideCounter"
+                class="font-mono-swiss text-[#f4f7f2] select-none"
+                style="font-size: 0.62rem;"
+              >
+                01 / 04
+              </span>
+              <div class="flex items-center gap-1.5" id="paginationDots" role="tablist" aria-label="Slide pagination">
+                <!-- Dots injected by JS -->
+              </div>
+            </div>
 
-<section class="card">
-  <h2>Available voices &amp; versions</h2>
-  <p class="muted">From <code>listVoices()</code> — the same speakers as the HF 1M demo.</p>
-  <div id="voiceList"></div>
-</section>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                id="prevBtn"
+                class="swiss-btn w-7 h-7"
+                aria-label="Previous voice sample"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path d="M10.5 3L5.5 8L10.5 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="nextBtn"
+                class="swiss-btn w-7 h-7"
+                aria-label="Next voice sample"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path d="M5.5 3L10.5 8L5.5 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </section>
 
-<footer>
-  <p>Built by <a href="https://suarify.my">Suarify</a> · <a href="https://github.com/suarify/kecil-tts-1m-js">GitHub</a> · <a href="https://www.npmjs.com/package/@suarify/kecil-tts-1m">npm</a> · <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb">HF Space</a> · <a href="https://suarify.github.io/kecil-tts-js/">8 MB demo</a></p>
-  <p>Kecil TTS 1M ialah model teks-ke-suara Bahasa Melayu Malaysia yang kecil dari Suarify: lima suara (Yati, Michael, Firdaus, Nicole, Sean) bawah 1 MB setiap satu, berjalan dalam pelayar dengan WebGPU/WASM atau satu teras CPU tanpa GPU, sesuai untuk IVR, pusat panggilan, kiosk, peranti tepi dan penggunaan luar talian. Kecil TTS 1M is a compact Malay text-to-speech model by Suarify Malaysia with five sub-1 MB voices, running on-device in the browser or Node.js with no API key and no server cost. Kata kunci: kecil tts, kecil tts 1m, tts melayu, bahasa melayu, tek ke suara, suara malaysia, tts bm, onnx tts, browser tts, webgpu, wasm, tiny tts, offline tts, suarify, yati, michael, firdaus, nicole, sean.</p>
-</footer>
-</div>
+        <!-- Integrated Audio Player -->
+        <section class="player-panel w-full flex flex-col gap-2.5" aria-label="Audio Player">
+          <div class="flex items-center justify-between gap-2.5">
+            <!-- Play / Pause Square Button -->
+            <button
+              type="button"
+              id="playPauseBtn"
+              class="swiss-btn w-10 h-10 shrink-0"
+              style="background: #d9f578; color: #09100b; border-color: #d9f578;"
+              aria-label="Play audio sample"
+            >
+              <!-- Play Icon -->
+              <svg id="playIcon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4 2.5L13.5 8L4 13.5V2.5Z" />
+              </svg>
+              <!-- Pause Icon -->
+              <svg id="pauseIcon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" class="hidden">
+                <rect x="3.5" y="2.5" width="3.2" height="11" />
+                <rect x="9.3" y="2.5" width="3.2" height="11" />
+              </svg>
+            </button>
 
-<script type="module">
-import {
-  speak, stream, concatFloat32, encodeWav, SAMPLE_RATE,
-  listVoices, listFxPresets, applyEffects, downloadWav,
-} from './src/index.js';
+            <!-- Clickable Waveform Scrubber -->
+            <div class="flex-1 flex flex-col gap-1">
+              <div
+                id="waveform"
+                class="waveform-container"
+                role="slider"
+                aria-label="Audio progress"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                tabindex="0"
+              >
+                <!-- Bars injected by JS -->
+              </div>
+            </div>
+          </div>
 
-const $ = (id) => document.getElementById(id);
-const voices = listVoices();
-let voice = 'yati', currentWav = null, lastAudio = null;
+          <!-- Player Meta Row: Timestamps, Mode Toggle, Speed Control -->
+          <div class="flex items-center justify-between border-t border-[#f4f7f2]/20 pt-2">
+            <span
+              id="timeDisplay"
+              class="font-mono-swiss text-[#e8ede5]"
+              style="font-size: 0.58rem;"
+            >
+              00:00 / 00:04
+            </span>
 
-const btns = $('voiceBtns');
-for (const v of voices) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = `${v.name} · ${v.gender}`;
-  if (v.key === voice) b.className = 'on';
-  b.onclick = () => { voice = v.key; btns.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); updateCode(); };
-  btns.appendChild(b);
-}
-const presets = listFxPresets();
-for (const name of Object.keys(presets)) { const o = document.createElement('option'); o.value = name; o.textContent = name; $('fxPreset').appendChild(o); }
-if (presets['No effects']) $('fxPreset').value = 'No effects';
-$('speed').oninput = () => { $('speedVal').textContent = Number($('speed').value).toFixed(2); };
+            <div class="flex items-center gap-1.5">
+              <!-- Toggle between Web Audio SYNTH and browser SpeechSynthesis VOICE -->
+              <button
+                type="button"
+                id="modeToggleBtn"
+                class="swiss-btn font-mono-swiss px-1.5 py-0.5"
+                style="font-size: 0.52rem;"
+                title="Switch between Web Audio synth cadence and browser SpeechSynthesis"
+              >
+                MODE: LOADING…
+              </button>
 
-const table = $('voiceList');
-const tbl = document.createElement('table');
-for (const v of voices) {
-  const tr = document.createElement('tr');
-  tr.innerHTML = `<td><b>${v.name}</b><br><span class="muted">${v.sub}</span></td><td class="muted">${v.versions.map((x) => x.id).join('<br>')}</td>`;
-  tbl.appendChild(tr);
-}
-table.appendChild(tbl);
+<button type="button" id="downloadBtn" class="swiss-btn font-mono-swiss px-1.5 py-0.5" style="font-size: 0.52rem;" title="Download WAV" disabled>&#11015; WAV</button>
+              <select id="fxPreset" class="swiss-btn font-mono-swiss px-1.5 py-0.5" style="font-size: 0.52rem;max-width:110px" title="Effects preset (applies to download)"></select>
+              <!-- Playback Speed Cycle -->
+              <button
+                type="button"
+                id="speedBtn"
+                class="swiss-btn font-mono-swiss px-1.5 py-0.5"
+                style="font-size: 0.52rem; min-width: 34px;"
+                title="Change playback speed"
+              >
+                1.0×
+              </button>
+            </div>
+          </div>
+        </section>
 
-const sampleBody = document.querySelector('#sampleTable tbody');
-for (const v of voices) {
-  const tr = document.createElement('tr');
-  const url = `https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/audio/assalamualaikum-selamat-pagi-${v.key}.wav`;
-  tr.innerHTML = `<td><b>${v.name}</b> <span class="muted">${v.gender}</span></td><td><audio controls preload="none" src="${url}" style="width:260px;height:36px"></audio></td><td class="muted">${v.versions[0].id}</td>`;
-  sampleBody.appendChild(tr);
-}
+        <!-- Bottom Footer Row: Metadata & Overlapping Venn Circles -->
+        <footer class="flex items-end justify-between w-full pt-0.5">
+          <div class="flex flex-col gap-0.5">
+            <div
+              class="font-mono-swiss font-bold text-[#111111] select-none"
+              style="font-size: clamp(0.56rem, 2vw, 0.66rem); line-height: 1.2;"
+            >
+              SUARIFY · 1M · 2026
+            </div>
+            <p
+              class="font-mono-swiss text-[#111111]/85 select-none"
+              style="font-size: clamp(0.46rem, 1.55vw, 0.54rem); line-height: 1.25;"
+            >
+              LOCAL-FIRST MALAY TTS
+            </p>
+          </div>
 
-function updateCode() {
-  $('liveCode').textContent = `npm i @suarify/kecil-tts-1m\n\nimport { speak } from '@suarify/kecil-tts-1m';\n\nconst { wav } = await speak(${JSON.stringify($('text').value)}, { voice: '${voice}', speed: ${Number($('speed').value)} });\nnew Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))).play();`;
-}
-$('text').addEventListener('input', updateCode);
-$('speed').addEventListener('input', updateCode);
-updateCode();
+          <!-- Venn Diagram Two Overlapping Thin-Stroke Circles -->
+          <svg
+            width="46"
+            height="30"
+            viewBox="0 0 54 34"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            style="width: clamp(38px, 10.5vw, 48px); height: auto;"
+          >
+            <circle cx="19" cy="17" r="14.5" stroke="#111111" stroke-width="1.2" />
+            <circle cx="35" cy="17" r="14.5" stroke="#111111" stroke-width="1.2" />
+          </svg>
+        </footer>
+        <div class="flex items-center justify-center gap-3 pt-1 font-mono-swiss" style="font-size:0.52rem;letter-spacing:0.08em">
+          <a href="https://github.com/suarify/kecil-tts-1m-js" style="color:#d9f578">GITHUB</a>
+          <a href="https://www.npmjs.com/package/@suarify/kecil-tts-1m" style="color:#d9f578">NPM &#183; @SUARIFY/KECIL-TTS-1M</a>
+          <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb" style="color:#d9f578">HF SPACE</a>
+          <a href="https://suarify.github.io/kecil-tts-js/" style="color:#d9f578">8MB DEMO</a>
+        </div>
 
-function drawWave(audio) {
-  const c = $('wave'), ctx = c.getContext('2d');
-  const w = c.width = c.clientWidth || 800, h = c.height = 80;
-  ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#d97706';
-  const per = Math.max(1, Math.floor(audio.length / w));
-  for (let x = 0; x < w; x++) {
-    let peak = 0; const st = x * per;
-    for (let i = 0; i < per && st + i < audio.length; i++) peak = Math.max(peak, Math.abs(audio[st + i]));
-    const bar = Math.max(1, peak * (h - 8));
-    ctx.fillRect(x, (h - bar) / 2, 1, bar);
-  }
-}
-function show(audio, sampleRate) {
-  lastAudio = audio;
-  currentWav = encodeWav(audio, sampleRate);
-  $('player').src = URL.createObjectURL(new Blob([currentWav], { type: 'audio/wav' }));
-  $('audioOut').hidden = false;
-  $('duration').textContent = `${(audio.length / sampleRate).toFixed(2)} s · ${audio.length.toLocaleString()} samples · ${sampleRate} Hz`;
-  drawWave(audio);
-  $('downloadBtn').disabled = false;
-  $('player').play().catch(() => { $('log').textContent = 'Autoplay blocked — press play.'; });
-}
-$('generate').onclick = async () => {
-  const btn = $('generate');
-  btn.disabled = true; btn.textContent = 'Generating…';
-  $('status').textContent = `Loading ${voice} (~1 MB)…`;
-  try {
-    const t0 = performance.now();
-    const preset = $('fxPreset').value;
-    if ($('useStream').checked) {
-      const chunks = [];
-      for await (const chunk of stream($('text').value, { voice, speed: Number($('speed').value) })) {
-        chunks.push(chunk);
-        currentWav = encodeWav(concatFloat32(chunks), SAMPLE_RATE);
-        $('downloadBtn').disabled = false;
+      </div>
+    </article>
+  </main>
+
+  <script>
+    // Voice / Sample slide data for Kecil 2 TTS
+    const SLIDES = [
+      {
+        index: '01',
+        category: 'Conversational BM',
+        text: 'Selamat pagi, boleh saya bantu encik hari ini?',
+        voice: 'Kecil1M Yati · Default',
+        duration: 2.7,
+        baseFreq: 235,
+        pattern: [0.35, 0.72, 0.9, 0.55, 0.4, 0.85, 0.65, 0.48, 0.95, 0.7, 0.52, 0.8, 0.62, 0.42, 0.75, 0.5, 0.88, 0.6, 0.45, 0.78, 0.68, 0.36, 0.58, 0.3]
+      },
+      {
+        index: '02',
+        category: 'Short / Conversational',
+        text: 'Rider kami tak jumpa rumah puan.',
+        voice: 'Kecil1M Yati · Short',
+        duration: 2.3,
+        baseFreq: 165,
+        pattern: [0.55, 0.32, 0.82, 0.92, 0.6, 0.42, 0.78, 0.86, 0.45, 0.38, 0.72, 0.95, 0.68, 0.5, 0.84, 0.64, 0.48, 0.9, 0.76, 0.58, 0.7, 0.44, 0.52, 0.28]
+      },
+      {
+        index: '03',
+        category: 'News / Formal',
+        text: 'Untuk keselamatan, panggilan ini mungkin dirakam.',
+        voice: 'Kecil1M Yati · Formal',
+        duration: 3.4,
+        baseFreq: 215,
+        pattern: [0.48, 0.76, 0.88, 0.72, 0.64, 0.9, 0.8, 0.54, 0.68, 0.92, 0.84, 0.6, 0.75, 0.86, 0.7, 0.52, 0.82, 0.94, 0.72, 0.58, 0.66, 0.48, 0.4, 0.26]
+      },
+      {
+        index: '04',
+        category: 'Voice Prompt / Tech',
+        text: 'Lima suara sintetik. Setiap suara kurang daripada satu megabait. Berjalan terus dalam pelayar anda.',
+        voice: 'Kecil1M Yati · Specs',
+        duration: 5.2,
+        baseFreq: 185,
+        pattern: [0.62, 0.88, 0.5, 0.74, 0.92, 0.38, 0.25, 0.7, 0.95, 0.64, 0.82, 0.42, 0.22, 0.68, 0.9, 0.76, 0.58, 0.84, 0.62, 0.46, 0.72, 0.54, 0.34, 0.2]
       }
-      let audio = concatFloat32(chunks);
-      if (preset && preset !== 'No effects') { audio = applyEffects(audio, { sampleRate: SAMPLE_RATE, effects: preset }); currentWav = encodeWav(audio, SAMPLE_RATE); }
-      show(audio, SAMPLE_RATE);
-      $('log').textContent = `Streamed ${chunks.length} chunks in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
-    } else {
-      const r = await speak($('text').value, { voice, speed: Number($('speed').value), effects: preset && preset !== 'No effects' ? preset : undefined });
-      show(r.audio, r.sampleRate);
-      $('log').textContent = `Rendered in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    ];
+
+    const SPEEDS = [0.8, 1.0, 1.25];
+    const BAR_COUNT = 24;
+
+    // App State
+    let currentSlide = 0;
+    let isPlaying = false;
+    let elapsed = 0; // seconds
+    let speedIndex = 1; // 1.0× default
+    let audioMode = 'SYNTH'; // 'SYNTH' or 'VOICE'
+    let rafId = null;
+    let lastTick = 0;
+
+    // Web Audio API State
+    let audioCtx = null;
+    let synthTimer = null;
+    // Streaming playback (WebAudio): pieces scheduled as they are synthesised
+    let streamCtx = null, streamSources = [], streamGen = 0, streamActive = false,
+        streamPaused = false, streamStartTime = 0, streamNextStart = 0, streamLastSrc = null;
+
+    // DOM Elements
+    const swiperViewport = document.getElementById('swiperViewport');
+    const swiperTrack = document.getElementById('swiperTrack');
+    const slideCounter = document.getElementById('slideCounter');
+    const paginationDots = document.getElementById('paginationDots');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const waveformEl = document.getElementById('waveform');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const modeToggleBtn = document.getElementById('modeToggleBtn');
+    const speedBtn = document.getElementById('speedBtn');
+
+    // Initialize Swiper Slides & Pagination Dots
+    function initUI() {
+      swiperTrack.innerHTML = SLIDES.map(
+        (slide) => `
+          <div class="swiper-slide" data-index="${slide.index}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="font-mono-swiss text-[#d9f578]" style="font-size: 0.58rem; letter-spacing: 0.05em;">
+                ${slide.index} — ${slide.category}
+              </span>
+              <span class="slide-dur font-mono-swiss text-[#f4f7f2]/70" style="font-size: 0.52rem;">
+                ${slide.duration.toFixed(1)}S
+              </span>
+            </div>
+            <textarea class="slide-text my-auto" rows="3" data-slide="${slide.index}" aria-label="Editable sample text — type to change what is spoken" spellcheck="false">${slide.text}</textarea>
+            <span class="font-mono-swiss text-[#d9f578]/70" style="font-size:0.5rem;">✎ TAP TEXT TO EDIT · ▶ STREAMS</span>
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-[#f4f7f2]/15">
+              <span class="voice-label font-mono-swiss text-[#e8ede5]/85" style="font-size: 0.54rem;">
+                VOICE: ${slide.voice}
+              </span>
+              <span class="inline-block w-1.5 h-1.5 bg-[#d9f578]"></span>
+            </div>
+          </div>
+        `
+      ).join('');
+
+      paginationDots.innerHTML = SLIDES.map(
+        (_, i) =>
+          `<button type="button" class="dot-btn ${i === 0 ? 'active' : ''}" data-dot="${i}" aria-label="Go to slide ${i + 1}"></button>`
+      ).join('');
+
+      paginationDots.querySelectorAll('.dot-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-dot'));
+          goToSlide(idx);
+        });
+      });
+
+      renderWaveform();
+      updateTimeDisplay();
     }
-    $('status').textContent = 'Ready.';
-  } catch (e) {
-    $('log').textContent = 'ERROR: ' + (e.message || e);
-    console.error(e);
-  } finally { btn.disabled = false; btn.textContent = 'Generate audio'; }
+
+    // Format seconds as 00:00
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    // Render waveform bars for the active slide
+    function renderWaveform() {
+      const slide = SLIDES[currentSlide];
+      const progress = Math.min(1, elapsed / slide.duration);
+      const activeBars = Math.round(progress * BAR_COUNT);
+
+      waveformEl.innerHTML = slide.pattern
+        .map((amp, i) => {
+          const h = Math.max(18, Math.round(amp * 100));
+          const activeClass = i < activeBars ? 'active' : '';
+          return `<div class="wave-bar ${activeClass}" style="height: ${h}%;" data-bar="${i}"></div>`;
+        })
+        .join('');
+
+      waveformEl.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+    }
+
+    function updateWaveformProgress() {
+      const slide = SLIDES[currentSlide];
+      const progress = Math.min(1, elapsed / slide.duration);
+      const activeBars = Math.round(progress * BAR_COUNT);
+      const bars = waveformEl.querySelectorAll('.wave-bar');
+
+      bars.forEach((bar, i) => {
+        const baseH = Math.max(18, Math.round(slide.pattern[i] * 100));
+        if (i < activeBars) {
+          bar.classList.add('active');
+        } else {
+          bar.classList.remove('active');
+        }
+
+        // Subtle live pulse on the currently active playhead bar
+        if (isPlaying && i === activeBars) {
+          const pulse = Math.min(100, baseH + Math.round(Math.sin(performance.now() * 0.025) * 18));
+          bar.style.height = `${Math.max(20, pulse)}%`;
+        } else {
+          bar.style.height = `${baseH}%`;
+        }
+      });
+
+      waveformEl.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+    }
+
+    function updateTimeDisplay() {
+      const duration = SLIDES[currentSlide].duration;
+      timeDisplay.textContent = `${formatTime(elapsed)} / ${formatTime(duration)}`;
+    }
+
+    // Slide Navigation
+    function goToSlide(index) {
+      const total = SLIDES.length;
+      currentSlide = (index + total) % total;
+      swiperTrack.style.transform = `translateX(-${currentSlide * 100}%)`;
+      slideCounter.textContent = `${SLIDES[currentSlide].index} / 0${total}`;
+
+      paginationDots.querySelectorAll('.dot-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === currentSlide);
+      });
+
+      stopPlayback(true);
+      renderWaveform();
+      updateTimeDisplay();
+    }
+
+    prevBtn.addEventListener('click', () => goToSlide(currentSlide - 1));
+    nextBtn.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+    // Touch & Pointer Drag-to-Swipe Support
+    let dragStartX = 0;
+    let dragDeltaX = 0;
+    let isDragging = false;
+
+    function onDragStart(e) {
+      if (e.target && e.target.closest && e.target.closest('textarea,.slide-text')) return;
+      isDragging = true;
+      dragStartX = e.touches ? e.touches[0].clientX : e.clientX;
+      dragDeltaX = 0;
+      swiperTrack.classList.add('is-dragging');
+    }
+
+    function onDragMove(e) {
+      if (!isDragging) return;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      dragDeltaX = clientX - dragStartX;
+      const width = swiperViewport.offsetWidth || 1;
+      const offsetPercent = -(currentSlide * 100) + (dragDeltaX / width) * 100;
+      swiperTrack.style.transform = `translateX(${offsetPercent}%)`;
+    }
+
+    function onDragEnd() {
+      if (!isDragging) return;
+      isDragging = false;
+      swiperTrack.classList.remove('is-dragging');
+      const threshold = 48;
+
+      if (dragDeltaX < -threshold) {
+        goToSlide(currentSlide + 1);
+      } else if (dragDeltaX > threshold) {
+        goToSlide(currentSlide - 1);
+      } else {
+        swiperTrack.style.transform = `translateX(-${currentSlide * 100}%)`;
+      }
+      dragDeltaX = 0;
+    }
+
+    swiperViewport.addEventListener('mousedown', onDragStart);
+    window.addEventListener('mousemove', onDragMove);
+    window.addEventListener('mouseup', onDragEnd);
+
+    swiperViewport.addEventListener('touchstart', onDragStart, { passive: true });
+    swiperViewport.addEventListener('touchmove', onDragMove, { passive: true });
+    swiperViewport.addEventListener('touchend', onDragEnd);
+
+    // Web Audio API rhythmic speech-like formant/cadence synthesis
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function triggerSynthPulse() {
+      if (!isPlaying || audioMode !== 'SYNTH' || !audioCtx) return;
+      const slide = SLIDES[currentSlide];
+      const progress = Math.min(0.99, elapsed / slide.duration);
+      const stepIdx = Math.floor(progress * slide.pattern.length);
+      const amp = slide.pattern[stepIdx] || 0.4;
+      const speed = SPEEDS[speedIndex];
+
+      // Create soft modulated syllable-like tone
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const subOsc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      // Subtle pitch contour across the phrase
+      const pitchMod = (stepIdx % 5) * 18 - 20 + Math.sin(stepIdx * 0.7) * 24;
+      const freq = slide.baseFreq + pitchMod;
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * (amp > 0.7 ? 1.12 : 0.94), now + 0.09);
+
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(freq * 1.5, now);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(900 + amp * 900, now);
+      filter.Q.setValueAtTime(2.4, now);
+
+      const dur = 0.13 / speed;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.08 * amp, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(filter);
+      subOsc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      subOsc.start(now);
+      osc.stop(now + dur + 0.02);
+      subOsc.stop(now + dur + 0.02);
+
+      // Schedule next rhythmic pulse
+      const nextInterval = (145 + (amp < 0.4 ? 85 : 0)) / speed;
+      synthTimer = setTimeout(triggerSynthPulse, nextInterval);
+    }
+
+    function startVoiceSpeech() {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const slide = SLIDES[currentSlide];
+        const utter = new SpeechSynthesisUtterance(slide.text);
+        utter.rate = SPEEDS[speedIndex];
+
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => /ms-MY|ms_MY/i.test(v.lang)) ||
+          voices.find((v) => /id-ID|id_ID/i.test(v.lang)) ||
+          voices.find((v) => v.default);
+        if (preferred) utter.voice = preferred;
+        utter.lang = preferred ? preferred.lang : 'ms-MY';
+
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        // Fallback gracefully if SpeechSynthesis is blocked
+        console.warn('SpeechSynthesis unavailable:', err);
+      }
+    }
+
+    const realAudio = new Audio();
+    realAudio.addEventListener('timeupdate', () => {
+      if (isPlaying) { elapsed = realAudio.currentTime; updateWaveformProgress(); updateTimeDisplay(); }
+    });
+    realAudio.addEventListener('ended', () => { elapsed = SLIDES[currentSlide].duration; updateWaveformProgress(); updateTimeDisplay(); stopPlayback(false); });
+    function stopStreamSources() {
+      streamSources.forEach((s) => { try { s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} });
+      streamSources = []; streamLastSrc = null;
+    }
+    async function ensureRealAudio() {
+      const slide = SLIDES[currentSlide];
+      const gen = ++streamGen;
+      stopStreamSources();
+      streamActive = false; streamPaused = false;
+      try {
+        if (window.__kecilReadyPromise) await window.__kecilReadyPromise;
+        if (gen !== streamGen) return;
+        if (!window.__kecilStream) { // fallback: whole-utterance synth
+          const res = await window.__kecilSynth(slide.text);
+          if (gen !== streamGen) return;
+          realAudio.src = res.url;
+          if (res.duration) slide.duration = res.duration;
+          realAudio.playbackRate = SPEEDS[speedIndex];
+          await realAudio.play();
+          return;
+        }
+        if (!streamCtx) streamCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+        if (streamCtx.state === 'suspended') await streamCtx.resume();
+        streamActive = true;
+        streamStartTime = streamCtx.currentTime + 0.06;
+        streamNextStart = streamStartTime;
+        updateTimeDisplay();
+        for await (const piece of window.__kecilStream(slide.text, SPEEDS[speedIndex])) {
+          if (gen !== streamGen || !isPlaying) break;
+          const buf = streamCtx.createBuffer(1, piece.length, 24000);
+          buf.getChannelData(0).set(piece);
+          const src = streamCtx.createBufferSource();
+          src.buffer = buf; src.connect(streamCtx.destination);
+          const when = Math.max(streamNextStart, streamCtx.currentTime + 0.03);
+          src.start(when);
+          streamNextStart = when + buf.duration;
+          streamSources.push(src); streamLastSrc = src;
+          slide.duration = Math.max(slide.duration, streamNextStart - streamStartTime);
+          if (streamSources.length === 1) updateTimeDisplay();
+          src.onended = () => {
+            if (gen === streamGen && src === streamLastSrc && isPlaying) {
+              elapsed = slide.duration; updateWaveformProgress(); updateTimeDisplay(); stopPlayback(true);
+            }
+          };
+        }
+      } catch (err) { console.warn('Streaming TTS failed:', err); if (gen === streamGen) stopPlayback(false); }
+    }
+    // Voice switch / text edit: hard-reset any live stream
+    window.__kecilResetStream = () => { streamGen++; stopStreamSources(); streamActive = false; streamPaused = false; try { realAudio.pause(); } catch (e) {} };
+    window.__kecilOnVoiceChange = () => { stopPlayback(true); };
+
+    function startPlayback() {
+      const slide = SLIDES[currentSlide];
+      if (elapsed >= slide.duration) {
+        elapsed = 0;
+      }
+
+      isPlaying = true;
+      playIcon.classList.add('hidden');
+      pauseIcon.classList.remove('hidden');
+      playPauseBtn.setAttribute('aria-label', 'Pause audio sample');
+
+      if (streamPaused && streamCtx && streamActive) {
+        streamCtx.resume(); streamPaused = false;
+      } else {
+        ensureRealAudio();
+      }
+
+      lastTick = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopPlayback(resetTime = false) {
+      isPlaying = false;
+      try { realAudio.pause(); } catch (e) {}
+      if (resetTime) { window.__kecilResetStream && window.__kecilResetStream(); }
+      else if (streamCtx && streamActive) { try { streamCtx.suspend(); } catch (e) {} streamPaused = true; }
+      playIcon.classList.remove('hidden');
+      pauseIcon.classList.add('hidden');
+      playPauseBtn.setAttribute('aria-label', 'Play audio sample');
+
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (synthTimer) {
+        clearTimeout(synthTimer);
+        synthTimer = null;
+      }
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (err) {
+          // ignore
+        }
+      }
+
+      if (resetTime) {
+        elapsed = 0;
+      }
+      updateWaveformProgress();
+      updateTimeDisplay();
+    }
+
+    function tick(now) {
+      if (!isPlaying) return;
+      const dt = (now - lastTick) / 1000;
+      lastTick = now;
+      if (streamActive && streamCtx) { elapsed = Math.max(0, streamCtx.currentTime - streamStartTime); }
+      else if (realAudio.src && !realAudio.paused) { elapsed = realAudio.currentTime; } else { elapsed += dt * SPEEDS[speedIndex]; }
+
+      const duration = SLIDES[currentSlide].duration;
+      if (elapsed >= duration) {
+        elapsed = duration;
+        updateWaveformProgress();
+        updateTimeDisplay();
+        stopPlayback(false);
+        return;
+      }
+
+      updateWaveformProgress();
+      updateTimeDisplay();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    playPauseBtn.addEventListener('click', () => {
+      if (isPlaying) {
+        stopPlayback(false);
+      } else {
+        startPlayback();
+      }
+    });
+
+    // Clickable waveform scrubbing
+    waveformEl.addEventListener('click', (e) => {
+      const rect = waveformEl.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      elapsed = ratio * SLIDES[currentSlide].duration;
+      if (realAudio.src) { try { realAudio.currentTime = elapsed; } catch (e) {} }
+      updateWaveformProgress();
+      updateTimeDisplay();
+    });
+
+    // Toggle between SYNTH and VOICE (SpeechSynthesis)
+    modeToggleBtn.addEventListener('click', () => {}); // status button: shows model load state (module loader below)
+
+    // Speed cycle control
+    speedBtn.addEventListener('click', () => {
+      speedIndex = (speedIndex + 1) % SPEEDS.length;
+      speedBtn.textContent = `${SPEEDS[speedIndex]}×`;
+      realAudio.playbackRate = SPEEDS[speedIndex];
+      if (isPlaying && streamActive) { elapsed = 0; ensureRealAudio(); }
+      if (isPlaying && audioMode === 'VOICE') {
+        startVoiceSpeech();
+      }
+    });
+
+    // Keyboard navigation (Left/Right arrows & Space)
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+      if (e.key === 'ArrowRight') goToSlide(currentSlide + 1);
+      if (e.key === 'ArrowLeft') goToSlide(currentSlide - 1);
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (isPlaying) stopPlayback(false);
+        else startPlayback();
+      }
+    });
+
+    // Editable slide text: typing updates the spoken text for that slide live
+    swiperTrack.addEventListener('input', (e) => {
+      const ta = e.target.closest ? e.target.closest('.slide-text') : null;
+      if (!ta) return;
+      const idx = SLIDES.findIndex((s) => s.index === ta.dataset.slide);
+      if (idx < 0) return;
+      SLIDES[idx].text = ta.value;
+      SLIDES[idx].duration = Math.max(1.2, Math.min(30, ta.value.length / 13));
+      const card = ta.closest('.swiper-slide');
+      const badge = card && card.querySelector('.slide-dur');
+      if (badge) badge.textContent = SLIDES[idx].duration.toFixed(1) + 'S';
+      if (idx === currentSlide) { stopPlayback(true); updateTimeDisplay(); renderWaveform(); }
+      ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 4, 130) + 'px';
+    });
+    swiperTrack.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.slide-text')) e.stopPropagation(); }, true);
+
+    // Boot
+    initUI();
+  </script>
+<script type="module">
+import { loadTTS, speak, stream, concatFloat32, encodeWav, SAMPLE_RATE, listFxPresets, applyEffects, downloadWav } from './src/index.js';
+
+let voice = 'yati', rawAudio = null;
+const fxSel = document.getElementById('fxPreset');
+for (const name of Object.keys(listFxPresets())) { const o = document.createElement('option'); o.value = name; o.textContent = name; fxSel.appendChild(o); }
+if (listFxPresets()['No effects']) fxSel.value = 'No effects';
+function fxAudio(audio) {
+  const p = fxSel.value;
+  return p && p !== 'No effects' ? applyEffects(audio, { sampleRate: SAMPLE_RATE, effects: p }) : audio;
+}
+function enableDownload() { const b = document.getElementById('downloadBtn'); if (b) b.disabled = false; }
+document.getElementById('downloadBtn')?.addEventListener('click', () => {
+  if (!rawAudio) return;
+  downloadWav(encodeWav(fxAudio(rawAudio), SAMPLE_RATE), { filename: `kecil-tts-1m-${voice}.wav` });
+});
+
+function loadCurrent() {
+  const btn = document.getElementById('modeToggleBtn');
+  const t0 = performance.now();
+  if (btn) btn.textContent = 'MODE: LOADING\u2026';
+  const thisVoice = voice;
+  window.__kecilReadyPromise = loadTTS({ voice: thisVoice }).then((tts) => {
+    if (thisVoice !== voice) return tts;
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    if (btn) btn.textContent = 'MODE: ONNX \u00b7 ' + secs + 's';
+    window.__kecilTTS = tts;
+    return tts;
+  });
+  return window.__kecilReadyPromise;
+}
+
+window.__kecilSynth = async (text) => {
+  const { audio, sampleRate } = await speak(text, { voice });
+  rawAudio = audio; enableDownload();
+  const out = fxAudio(audio);
+  return { url: URL.createObjectURL(new Blob([encodeWav(out, sampleRate)], { type: 'audio/wav' })), duration: out.length / sampleRate };
 };
-$('downloadBtn').onclick = () => {
-  if (!currentWav) return;
-  const name = `kecil-tts-1m-${voice}.wav`;
-  downloadWav(currentWav, { filename: name });
-  $('log').textContent = `Downloaded ${name}`;
+// True streaming: yields each synthesised piece as soon as it is ready
+window.__kecilStream = async function* (text, speed = 1.0) {
+  const chunks = [];
+  for await (const piece of stream(text, { voice, speed })) {
+    chunks.push(piece); enableDownload();
+    yield piece;
+  }
+  rawAudio = concatFloat32(chunks);
 };
+let loadGen = 0;
+const VOICES = {
+  yati:    { label: 'Yati',    name: 'YATI',    jp: '\u30e4\u30c6\u30a3',       sub: '\u58f0\u3068\u5f71 \u00b7 02', av: './avatar-yati.png',    alt: 'Yati avatar',    btn: 'voiceYati' },
+  michael: { label: 'Michael', name: 'MICHAEL', jp: '\u30de\u30a4\u30b1\u30eb', sub: '\u58f0\u3068\u5149 \u00b7 03', av: './avatar-michael.png', alt: 'Michael avatar', btn: 'voiceMichael' },
+  nicole:  { label: 'Nicole',  name: 'NICOLE',  jp: '\u30cb\u30b3\u30fc\u30eb', sub: '\u58f0\u3068\u82b1 \u00b7 04', av: './avatar-nicole.png',  alt: 'Nicole avatar',  btn: 'voiceNicole' },
+  firdaus: { label: 'Firdaus', name: 'FIRDAUS', jp: '\u30d5\u30a3\u30eb\u30c0\u30a6\u30b9', sub: '\u58f0\u3068\u708e \u00b7 05', av: './avatar-firdaus.png', alt: 'Firdaus avatar', btn: 'voiceFirdaus' },
+  sean:    { label: 'Sean',    name: 'SEAN',    jp: '\u30b7\u30e7\u30fc\u30f3',   sub: '\u58f0\u3068\u98a8 \u00b7 06', av: './avatar-sean.png',    alt: 'Sean avatar',    btn: 'voiceSean' },
+};
+function setVoice(key) {
+  const v = VOICES[key]; if (!v) return;
+  voice = key; rawAudio = null;
+  const db = document.getElementById('downloadBtn'); if (db) db.disabled = true;
+  ++loadGen;
+  if (window.__kecilOnVoiceChange) window.__kecilOnVoiceChange(); else if (window.__kecilResetStream) window.__kecilResetStream();
+  const jp = document.getElementById('voiceJp'), nm = document.getElementById('voiceName'),
+        sub = document.getElementById('voiceSub'), av = document.getElementById('voiceAvatar');
+  if (jp) jp.textContent = v.jp;
+  if (nm) { nm.textContent = v.name; nm.style.fontSize = v.name.length > 5 ? 'clamp(0.85rem,3.2vw,1.15rem)' : ''; }
+  if (sub) sub.textContent = v.sub;
+  if (av) { av.src = v.av; av.alt = v.alt; }
+  Object.values(VOICES).forEach((o) => { if (o.av !== v.av) new Image().src = o.av; });
+  const on = { background: '#d9f578', color: '#09100b', borderColor: '#d9f578' };
+  const off = { background: '', color: '', borderColor: '' };
+  Object.values(VOICES).forEach((o) => { const b = document.getElementById(o.btn); if (b) {
+      Object.assign(b.style, o === v ? on : off);
+      b.setAttribute('aria-pressed', String(o === v));
+    } });
+  document.querySelectorAll('.voice-label').forEach((el) => {
+    el.textContent = el.textContent.replace(/Kecil1M (Yati|Michael|Nicole|Firdaus|Sean)/, 'Kecil1M ' + v.label);
+  });
+  loadCurrent().catch((e) => console.warn(e));
+}
+document.getElementById('voiceYati').addEventListener('click', () => setVoice('yati'));
+document.getElementById('voiceMichael').addEventListener('click', () => setVoice('michael'));
+document.getElementById('voiceNicole').addEventListener('click', () => setVoice('nicole'));
+document.getElementById('voiceFirdaus').addEventListener('click', () => setVoice('firdaus'));
+document.getElementById('voiceSean').addEventListener('click', () => setVoice('sean'));
+const initialVoice = new URLSearchParams(location.search).get('voice');
+if (VOICES[initialVoice]) setVoice(initialVoice);
+else loadCurrent().catch((e) => console.warn(e));
 </script>
 </body>
 </html>
