@@ -1,6 +1,6 @@
 # @suarify/kecil-tts-1m
 
-<img src="sample/client-side-testing/kecil-logo.png" alt="Kecil TTS mascot — the Suarify chick" width="160" />
+<img src="sample/client-side-testing/avatar-yati.png" alt="Kecil TTS 1M Yati avatar" width="160" />
 
 [![npm version](https://img.shields.io/npm/v/@suarify/kecil-tts-1m)](https://www.npmjs.com/package/@suarify/kecil-tts-1m)
 [![license](https://img.shields.io/npm/l/@suarify/kecil-tts-1m)](LICENSE)
@@ -79,6 +79,14 @@ const wav = encodeWav(concatFloat32(chunks), SAMPLE_RATE);
 For a full agent guide with use cases, voice tables, effect knobs and examples, read [SKILL.md](SKILL.md).
 
 ## Voices
+
+<p align="center">
+  <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb?voice=yati"><img src="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/avatars/avatar-yati.png" alt="Yati" width="72" /></a>
+  <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb?voice=michael"><img src="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/avatars/avatar-michael.png" alt="Michael" width="72" /></a>
+  <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb?voice=nicole"><img src="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/avatars/avatar-nicole.png" alt="Nicole" width="72" /></a>
+  <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb?voice=firdaus"><img src="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/avatars/avatar-firdaus.png" alt="Firdaus" width="72" /></a>
+  <a href="https://huggingface.co/spaces/Suarify/kecil-tts-1mb?voice=sean"><img src="https://raw.githubusercontent.com/suarify/kecil-tts-1m-js/main/docs/avatars/avatar-sean.png" alt="Sean" width="72" /></a>
+</p>
 
 | Voice key | Model | Size |
 | --- | --- | --- |

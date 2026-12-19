@@ -1,6 +1,6 @@
 {
   "name": "@suarify/kecil-tts-1m",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Malay text-to-speech in the browser or Node.js with sub-1 MB Suarify Kecil TTS 1M ONNX voices (transformers.js)",
   "type": "module",
   "main": "./src/index.js",
