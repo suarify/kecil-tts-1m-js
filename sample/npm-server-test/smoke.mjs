@@ -20,10 +20,11 @@ console.log('voices:', voices.map((v) => `${v.key}=${v.defaultVersion}`).join(',
 const { wav, audio, sampleRate } = await speak(TEXT, { voice: 'yati' });
 assert.equal(sampleRate, 24000);
 assert.ok(audio.length > 24000, 'expected >1s of audio');
+const bytes = new Uint8Array(wav);
 const tag = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
 const view = new DataView(wav);
-assert.equal(tag(wav, 0), 'RIFF');
-assert.equal(tag(wav, 8), 'WAVE');
+assert.equal(tag(bytes, 0), 'RIFF');
+assert.equal(tag(bytes, 8), 'WAVE');
 assert.equal(view.getUint32(24, true), 24000);
 writeFileSync(new URL('./out.wav', import.meta.url), Buffer.from(wav));
 console.log(`speak: ${(audio.length / sampleRate).toFixed(2)}s -> out.wav`);
