@@ -164,13 +164,13 @@ Node inference uses the native `onnxruntime-node` binding, Node 20+. Call `check
 | Cost | one file, fully offline, no server or API cost |
 | vs 8 MB originals | about 88% smaller download |
 
-The 1M v2 decoder was trained on hidden states from the matching compact teacher models; timing, pitch and consonant emphasis (C 1.6) are retained from the source voices. Quality is below the 8 MB models — see each model card for measured error rates. Sean 1M v2 measured 9.86% mean CER vs 7.48% for its Sean2 INT8 source on 46 Malay dev prompts (Scicom Tiny STT).
+Timing, pitch and consonant emphasis (C 1.6) are built into each 1M graph. Quality is below the 8 MB models — see each model card for measured error rates. Sean 1M v2 measured 9.86% mean CER vs 7.48% for the 8 MB model on 46 Malay dev prompts (Scicom Tiny STT).
 
 ## Known limitations
 
 - Long or rare words, names, acronyms and English loanwords can be mispronounced because the G2P is rule based.
 - The 1M models are smaller and less natural than the 8 MB Kecil voices. Use the 8 MB package when quality matters more than download size.
-- Sean's source has no separate weights license on its card; see [NOTICE](NOTICE).
+- See [NOTICE](NOTICE) for Sean model terms.
 - Synthetic speech should be disclosed to listeners.
 
 Built by [Suarify](https://suarify.my). See [NOTICE](NOTICE) for credits and model terms.
