@@ -272,6 +272,19 @@
       #voiceAvatar.yati-sprite { right: -3vw; width: 16.5vw; top: 82px; }
       .voice-row { margin-right: calc(13.5vw - clamp(18px, 4.6vw, 24px) + 6px); }
     }
+    /* Small themed loading modal (poster theme: sharp corners, lime on obsidian/pink) */
+    .load-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(3, 6, 4, 0.55); }
+    .load-modal[hidden] { display: none; }
+    .load-modal-card { width: min(92vw, 340px); padding: 16px 18px; display: flex; align-items: center; gap: 14px; color: #f4f7f2; border: 1px solid rgba(244, 247, 242, 0.28); box-shadow: 0 18px 44px -10px rgba(0,0,0,.8); background: radial-gradient(circle at 92% 94%, #d9f578 0%, rgba(217,245,120,.85) 18%, rgba(217,245,120,0) 46%), linear-gradient(143deg, #060a07 0%, #09100b 32%, #161214 45%, #7b1652 68%, #3d0f2e 100%); }
+    .load-modal-chick { width: 46px; height: 46px; object-fit: contain; flex: none; }
+    .load-modal-main { flex: 1; min-width: 0; }
+    .load-modal-title { font-family: 'Inter', sans-serif; font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.15; }
+    .load-modal-track { height: 8px; margin-top: 10px; background: rgba(244,247,242,.16); }
+    .load-modal-bar { height: 100%; width: 0%; background: #d9f578; transition: width .18s ease; }
+    .load-modal-sub { margin-top: 8px; font-family: 'Space Mono', monospace; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: rgba(244,247,242,.66); }
+    .load-modal-pct { font-family: 'Space Mono', monospace; font-size: 11px; color: #d9f578; flex: none; }
+    .load-modal-ok { margin-top: 10px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; background: #d9f578; color: #09100b; border: 0; padding: 7px 16px; cursor: pointer; }
+    .load-modal-ok[hidden] { display: none; }
   </style>
   <style>
   .viewport-bg{background:#0a0f0a}
@@ -1058,7 +1071,7 @@
     initUI();
   </script>
 <script type="module">
-import { loadTTS, speak, stream, concatFloat32, encodeWav, SAMPLE_RATE, listFxPresets, applyEffects, downloadWav } from './src/index.js';
+import { loadTTS, speak, stream, concatFloat32, encodeWav, SAMPLE_RATE, listFxPresets, applyEffects, downloadWav } from '../../src/index.js';
 
 let voice = 'yati', rawAudio = null;
 const fxSel = document.getElementById('fxPreset');
@@ -1074,17 +1087,60 @@ document.getElementById('downloadBtn')?.addEventListener('click', () => {
   downloadWav(encodeWav(fxAudio(rawAudio), SAMPLE_RATE), { filename: `kecil-tts-1m-${voice}.wav` });
 });
 
+// Small themed loading modal: shown while a voice model downloads/initialises.
+const lmEl = (id) => document.getElementById(id);
+function showLoadModal(label) {
+  const m = lmEl('loadModal'), t = lmEl('loadModalTitle'), s = lmEl('loadModalSub'), p = lmEl('loadModalPct'), bar = lmEl('loadModalBar'), ok = lmEl('loadModalOk');
+  if (!m) return;
+  if (t) t.textContent = 'LOADING ' + String(label || 'VOICE').toUpperCase() + '\u2026';
+  if (s) s.textContent = 'Downloading model \u00b7 runs fully on your device';
+  if (p) p.textContent = '0%';
+  if (bar) bar.style.width = '0%';
+  if (ok) ok.hidden = true;
+  m.hidden = false;
+}
+function setLoadProgress(pct) {
+  const p = lmEl('loadModalPct'), bar = lmEl('loadModalBar');
+  const v = Math.max(0, Math.min(100, Math.round(pct)));
+  if (bar) bar.style.width = v + '%';
+  if (p) p.textContent = v + '%';
+}
+function hideLoadModal() { const m = lmEl('loadModal'); if (m) m.hidden = true; }
+function showLoadError(label) {
+  const t = lmEl('loadModalTitle'), s = lmEl('loadModalSub'), ok = lmEl('loadModalOk');
+  if (t) t.textContent = 'COULDN\u2019T LOAD ' + String(label || 'VOICE').toUpperCase();
+  if (s) s.textContent = 'Check your connection, then tap the voice again.';
+  if (ok) ok.hidden = false;
+}
+const lmOkBtn = lmEl('loadModalOk');
+if (lmOkBtn) lmOkBtn.addEventListener('click', hideLoadModal);
+
 function loadCurrent() {
   const btn = document.getElementById('modeToggleBtn');
   const t0 = performance.now();
-  if (btn) btn.textContent = 'MODE: LOADING\u2026';
   const thisVoice = voice;
-  window.__kecilReadyPromise = loadTTS({ voice: thisVoice }).then((tts) => {
+  const label = (VOICES[thisVoice] && VOICES[thisVoice].label) || thisVoice;
+  if (btn) btn.textContent = 'MODE: LOADING\u2026';
+  showLoadModal(label);
+  const files = {};
+  const onProgress = (ev) => {
+    if (!ev || ev.status !== 'progress' || !ev.total) return;
+    files[ev.file || 'file'] = { loaded: ev.loaded || 0, total: ev.total };
+    let loaded = 0, total = 0;
+    for (const k in files) { loaded += files[k].loaded; total += files[k].total; }
+    if (total > 0 && thisVoice === voice) setLoadProgress(Math.min(99, (loaded / total) * 100));
+  };
+  window.__kecilReadyPromise = loadTTS({ voice: thisVoice, progressCallback: onProgress }).then((tts) => {
     if (thisVoice !== voice) return tts;
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     if (btn) btn.textContent = 'MODE: ONNX \u00b7 ' + secs + 's';
     window.__kecilTTS = tts;
+    setLoadProgress(100);
+    setTimeout(() => { if (thisVoice === voice) hideLoadModal(); }, 300);
     return tts;
+  }).catch((e) => {
+    if (thisVoice === voice) showLoadError(label);
+    throw e;
   });
   return window.__kecilReadyPromise;
 }
@@ -1183,5 +1239,17 @@ else loadCurrent().catch((e) => console.warn(e));
   requestAnimationFrame(frame);
 })();
 </script>
+<div id="loadModal" class="load-modal" hidden role="dialog" aria-modal="true" aria-labelledby="loadModalTitle">
+  <div class="load-modal-card">
+    <img class="load-modal-chick" src="./kecil-logo.png" alt="" />
+    <div class="load-modal-main">
+      <div id="loadModalTitle" class="load-modal-title">Loading…</div>
+      <div class="load-modal-track"><div id="loadModalBar" class="load-modal-bar"></div></div>
+      <div id="loadModalSub" class="load-modal-sub">Downloading model · runs fully on your device</div>
+      <button id="loadModalOk" class="load-modal-ok" type="button" hidden>OK</button>
+    </div>
+    <div id="loadModalPct" class="load-modal-pct">0%</div>
+  </div>
+</div>
 </body>
 </html>
