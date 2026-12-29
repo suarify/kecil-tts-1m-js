@@ -273,8 +273,9 @@
       .voice-row { margin-right: calc(13.5vw - clamp(18px, 4.6vw, 24px) + 6px); }
     }
     /* Small themed loading modal (poster theme: sharp corners, lime on obsidian/pink) */
-    .load-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(3, 6, 4, 0.55); }
+    .load-modal { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: flex; align-items: center; justify-content: center; background: rgba(3, 6, 4, 0.55); }
     .load-modal[hidden] { display: none; }
+    .load-modal-card { pointer-events: auto; }
     .load-modal-card { width: min(92vw, 340px); padding: 16px 18px; display: flex; align-items: center; gap: 14px; color: #f4f7f2; border: 1px solid rgba(244, 247, 242, 0.28); box-shadow: 0 18px 44px -10px rgba(0,0,0,.8); background: radial-gradient(circle at 92% 94%, #d9f578 0%, rgba(217,245,120,.85) 18%, rgba(217,245,120,0) 46%), linear-gradient(143deg, #060a07 0%, #09100b 32%, #161214 45%, #7b1652 68%, #3d0f2e 100%); }
     .load-modal-chick { width: 46px; height: 46px; object-fit: contain; flex: none; }
     .load-modal-main { flex: 1; min-width: 0; }
@@ -513,7 +514,8 @@
         </section>
 
         <!-- Bottom Footer Row: Metadata & Overlapping Venn Circles -->
-        <footer class="flex items-end justify-between w-full pt-0.5">
+        <div class="flex items-center justify-center"><a href="https://suarify.github.io/kecil-tts-js/" target="_blank" rel="noopener" style="background:#d9f578;color:#09100b;font-family:'Space Mono',monospace;font-size:0.62rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:7px 16px;text-decoration:none">Try the 8MB version ↗</a></div>
+      <footer class="flex items-end justify-between w-full pt-0.5">
           <div class="flex flex-col gap-0.5">
             <div
               class="font-mono-swiss font-bold text-[#111111] select-none"
@@ -612,7 +614,7 @@
     let synthTimer = null;
     // Streaming playback (WebAudio): pieces scheduled as they are synthesised
     let streamCtx = null, streamSources = [], streamGen = 0, streamActive = false,
-        streamPaused = false, streamStartTime = 0, streamNextStart = 0, streamLastSrc = null;
+        streamPaused = false, streamStartTime = 0, streamNextStart = 0, streamLastSrc = null, streamStarting = false;
 
     // DOM Elements
     const swiperViewport = document.getElementById('swiperViewport');
@@ -890,7 +892,7 @@
       const slide = SLIDES[currentSlide];
       const gen = ++streamGen;
       stopStreamSources();
-      streamActive = false; streamPaused = false;
+      streamActive = false; streamPaused = false; streamStarting = true;
       try {
         if (window.__kecilReadyPromise) await window.__kecilReadyPromise;
         if (gen !== streamGen) return;
@@ -900,6 +902,7 @@
           realAudio.src = res.url;
           if (res.duration) slide.duration = res.duration;
           realAudio.playbackRate = SPEEDS[speedIndex];
+          streamStarting = false;
           await realAudio.play();
           return;
         }
@@ -918,7 +921,7 @@
           const when = Math.max(streamNextStart, streamCtx.currentTime + 0.03);
           src.start(when);
           streamNextStart = when + buf.duration;
-          streamSources.push(src); streamLastSrc = src;
+          streamSources.push(src); streamLastSrc = src; streamStarting = false;
           slide.duration = Math.max(slide.duration, streamNextStart - streamStartTime);
           if (streamSources.length === 1) updateTimeDisplay();
           src.onended = () => {
@@ -927,10 +930,10 @@
             }
           };
         }
-      } catch (err) { console.warn('Streaming TTS failed:', err); if (gen === streamGen) stopPlayback(false); }
+      } catch (err) { console.warn('Streaming TTS failed:', err); if (gen === streamGen) { streamStarting = false; stopPlayback(false); } }
     }
     // Voice switch / text edit: hard-reset any live stream
-    window.__kecilResetStream = () => { streamGen++; stopStreamSources(); streamActive = false; streamPaused = false; try { realAudio.pause(); } catch (e) {} };
+    window.__kecilResetStream = () => { streamGen++; stopStreamSources(); streamActive = false; streamPaused = false; streamStarting = false; try { realAudio.pause(); } catch (e) {} };
     window.__kecilOnVoiceChange = () => { stopPlayback(true); };
 
     function startPlayback() {
@@ -991,10 +994,10 @@
       const dt = (now - lastTick) / 1000;
       lastTick = now;
       if (streamActive && streamCtx) { elapsed = Math.max(0, streamCtx.currentTime - streamStartTime); }
-      else if (realAudio.src && !realAudio.paused) { elapsed = realAudio.currentTime; } else { elapsed += dt * SPEEDS[speedIndex]; }
+      else if (realAudio.src && !realAudio.paused) { elapsed = realAudio.currentTime; } else if (!streamStarting) { elapsed += dt * SPEEDS[speedIndex]; }
 
       const duration = SLIDES[currentSlide].duration;
-      if (elapsed >= duration) {
+      if (!streamStarting && elapsed >= duration) {
         elapsed = duration;
         updateWaveformProgress();
         updateTimeDisplay();
